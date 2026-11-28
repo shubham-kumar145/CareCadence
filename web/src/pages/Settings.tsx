@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { QRCodeSVG } from 'qrcode.react'
 import { Link } from 'react-router'
-import { FileHeart, Moon, QrCode, Sun, UserMinus } from 'lucide-react'
+import { FileHeart, Moon, QrCode, Smartphone, Sun, UserMinus } from 'lucide-react'
 import { api } from '../lib/api'
 import { useSession } from '../lib/session'
-import { isNative, nativeRequest } from '../lib/bridge'
+import { isNative, nativeNotify, nativeRequest } from '../lib/bridge'
 import { Button, Field, Input, PageTitle, cx, useToast, ErrorNote } from '../components/ui'
 
 export default function Settings() {
@@ -18,7 +18,12 @@ export default function Settings() {
       {caregiver ? <JoinCircle onJoined={refetchMe} doctor={user?.role === 'doctor'} /> : <ShareCode />}
       <Circle circle={circle} caregiver={caregiver} onChanged={refetchMe} />
       {!caregiver && <Profile />}
-      {isNative() ? null : <Button variant="quiet" onClick={logout}>Log out</Button>}
+      {isNative() && (
+        <Section title="Phone settings" sub="Fingerprint unlock, a test reminder and other settings of this phone.">
+          <Button variant="quiet" onClick={() => nativeNotify({ type: 'app.settings' })}><Smartphone className="size-5" />Open phone settings</Button>
+        </Section>
+      )}
+      <Button variant="quiet" onClick={logout}>Log out</Button>
     </div>
   )
 }

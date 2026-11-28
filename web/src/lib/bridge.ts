@@ -18,6 +18,8 @@ export type NativeRequest =
   | { type: 'qr.scan' }
   | { type: 'session.logout' }
   | { type: 'session.refresh' }
+  | { type: 'session.login'; accessToken: string; refreshToken: string; user: { id: string; name: string; email: string; role: string } }
+  | { type: 'app.settings' }
   | { type: 'theme.changed'; theme: 'light' | 'dark'; textScale: number; contrast: 'normal' | 'high' }
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: number }

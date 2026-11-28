@@ -1,22 +1,30 @@
-// The web layer inside the app: medicines, forms, search, dashboards and the AI helper.
+// The whole app screen: the CareCadence web app, exactly as it looks on a phone browser.
+// Native features (fingerprint lock, offline reminders, voice, read-aloud, QR) answer it through the bridge.
 // It talks to the native shell through a typed, versioned bridge that only accepts our own web address.
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 import { WebView, type WebViewMessageEvent, type WebViewProps, type WebViewNavigation } from 'react-native-webview'
 
-// react-native-webview's class typing does not accept `ref` with the React 19.3 types; same component, typed for refs.
-const WV = WebView as unknown as React.ComponentType<WebViewProps & { ref?: React.Ref<WebView> }>
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { getTokens, refresh, webBase } from '../api'
+import { getTokens, refresh, webBase, type Tokens } from '../api'
 import { getLockProof } from '../lock'
 import { say, syncReminders } from '../reminders'
 import { listenOnce } from '../voice'
-import { Btn, T, usePrefs } from '../ui'
+import { usePrefs } from '../ui'
+
+// react-native-webview's class typing does not accept `ref` with the React 19.3 types; same component, typed for refs.
+const WV = WebView as unknown as React.ComponentType<WebViewProps & { ref?: React.Ref<WebView> }>
 
 export interface CareHandle { open: (path: string) => void }
 type Msg = { v: number; id?: string; type: string; [k: string]: unknown }
 
-export const CareScreen = forwardRef<CareHandle, { path: string; onLogout: () => void; scanQr: () => Promise<string> }>(function CareScreen({ path, onLogout, scanQr }, ref) {
+type User = { id: string; name: string; email: string; role: string }
+export const CareScreen = forwardRef<CareHandle, {
+  path: string; onLogout: () => void; scanQr: () => Promise<string>
+  onLogin: (t: Tokens, user: User) => void; onSettings: () => void
+  /** shown when the web app cannot load (offline): the saved Today screen, or a sign-in hint */
+  offline: (retry: () => void) => React.ReactNode
+}>(function CareScreen({ path, onLogout, scanQr, onLogin, onSettings, offline }, ref) {
   const { p, prefs, mode, setPrefs } = usePrefs()
   const insets = useSafeAreaInsets()
   const web = useRef<WebView>(null)
@@ -32,7 +40,7 @@ export const CareScreen = forwardRef<CareHandle, { path: string; onLogout: () =>
   }, [mode, prefs.textScale, prefs.contrast])
 
   const t = getTokens()
-  const boot = `window.__CC_BOOT__ = ${JSON.stringify({ accessToken: t?.accessToken, refreshToken: t?.refreshToken, theme: mode, textScale: prefs.textScale, contrast: prefs.contrast, platform: 'app' })}; true;`
+  const boot = `${t ? '' : "try{localStorage.removeItem('cc.session')}catch(e){}"} window.__CC_BOOT__ = ${JSON.stringify({ accessToken: t?.accessToken, refreshToken: t?.refreshToken, theme: mode, textScale: prefs.textScale, contrast: prefs.contrast, platform: 'app' })}; true;`
 
   const reply = (id: string | undefined, body: Record<string, unknown>) => {
     if (!id) return
@@ -61,24 +69,23 @@ export const CareScreen = forwardRef<CareHandle, { path: string; onLogout: () =>
         case 'qr.scan': return reply(m.id, { ok: true, data: await scanQr() })
         case 'theme.changed': setPrefs({ theme: m.theme as 'light' | 'dark', textScale: Number(m.textScale) || prefs.textScale, contrast: m.contrast as 'normal' | 'high' }); return
         case 'session.logout': onLogout(); return
+        case 'session.login': {
+          const u = m.user as User | undefined
+          if (typeof m.accessToken === 'string' && typeof m.refreshToken === 'string' && u?.id) onLogin({ accessToken: m.accessToken, refreshToken: m.refreshToken }, u)
+          return
+        }
+        case 'app.settings': onSettings(); return
       }
     } catch (err) {
       reply(m.id, { ok: false, error: (err as Error).message || 'Cancelled' })
     }
   }
 
-  if (failed) {
-    return (
-      <View style={{ flex: 1, backgroundColor: p.paper, padding: 24, paddingTop: insets.top + 40, gap: 14 }}>
-        <T bold size={24}>Can't open this screen</T>
-        <T color={p.inkSoft}>These screens need the internet. Your reminders and the Today tab still work offline.</T>
-        <Btn title="Try again" onPress={() => { setFailed(false); setUrl(webBase() + path + `?t=${Date.now()}`) }} />
-      </View>
-    )
-  }
+  const retry = () => { setFailed(false); setUrl(webBase() + path + `${path.includes('?') ? '&' : '?'}t=${Date.now()}`) }
+  if (failed) return <>{offline(retry)}</>
 
   return (
-    <View style={{ flex: 1, backgroundColor: p.paper, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: p.paper, paddingTop: insets.top, paddingBottom: insets.bottom }}>
       <WV
         ref={web}
         source={{ uri: url }}

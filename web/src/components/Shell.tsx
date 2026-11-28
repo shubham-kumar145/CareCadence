@@ -3,7 +3,6 @@ import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { Bell, CalendarClock, ChartLine, ChevronDown, FileHeart, LogOut, Menu, Pill, ScrollText, Settings, Sparkles, Sun, Users, X } from 'lucide-react'
 import { useSession } from '../lib/session'
 import { useNotices } from '../lib/hooks'
-import { isNative } from '../lib/bridge'
 import { Button, Modal, cx } from './ui'
 import { firstName } from '../lib/format'
 import { Logo } from './Logo'
@@ -66,7 +65,7 @@ export function Shell() {
         <div className="mt-6 border-t-2 border-line pt-4">
           <p className="px-2 font-bold">{user?.name}</p>
           <p className="px-2 text-[0.9rem] text-ink-soft">{doctor ? 'Doctor' : caregiver ? 'Caregiver' : 'Your account'}</p>
-          {!isNative() && <button onClick={() => setAskLogout(true)} className="mt-3 flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 font-bold text-ink-soft hover:bg-line/40"><LogOut className="size-5" />Log out</button>}
+          <button onClick={() => setAskLogout(true)} className="mt-3 flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 font-bold text-ink-soft hover:bg-line/40"><LogOut className="size-5" />Log out</button>
         </div>
       </aside>
 
@@ -88,7 +87,7 @@ export function Shell() {
                 <Bell className="size-6" />
                 {unread > 0 && <span className="absolute right-0.5 top-0.5 grid size-5 place-items-center rounded-full bg-missed text-[0.7rem] font-bold text-paper">{unread}</span>}
               </button>
-              <AccountMenu name={user?.name || ''} email={user?.email || ''} role={doctor ? 'Doctor' : caregiver ? 'Caregiver' : 'Elder'} onSettings={() => nav('/settings')} onLogout={isNative() ? undefined : () => setAskLogout(true)} />
+              <AccountMenu name={user?.name || ''} email={user?.email || ''} role={doctor ? 'Doctor' : caregiver ? 'Caregiver' : 'Elder'} onSettings={() => nav('/settings')} onLogout={() => setAskLogout(true)} />
             </div>
           </div>
         </div>
@@ -108,7 +107,7 @@ export function Shell() {
           <div className="absolute inset-x-0 bottom-0 rounded-t-3xl bg-surface p-5 pb-8" onClick={(e) => e.stopPropagation()}>
             <div className="mb-3 flex items-center justify-between"><p className="text-[1.2rem] font-bold">More</p><button onClick={() => setMore(false)} aria-label="Close" className="p-2"><X className="size-6" /></button></div>
             <nav className="grid gap-1">{rest.map((i) => link(i))}</nav>
-            {!isNative() && <button onClick={() => { setMore(false); setAskLogout(true) }} className="mt-2 flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 font-bold text-ink-soft"><LogOut className="size-5" />Log out</button>}
+            <button onClick={() => { setMore(false); setAskLogout(true) }} className="mt-2 flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 font-bold text-ink-soft"><LogOut className="size-5" />Log out</button>
           </div>
         </div>
       )}

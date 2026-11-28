@@ -87,7 +87,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     user, circle, loading: hasToken && me.isLoading,
     elderId: effectiveElder,
     setElderId: (id) => { localStorage.setItem('cc.elder', id); setElderIdState(id); qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'me' }) },
-    login: (t) => { setTokens({ accessToken: t.accessToken, refreshToken: t.refreshToken }); qc.setQueryData(['me'], { user: t.user, circle: [] }); setHasToken(true); qc.invalidateQueries({ queryKey: ['me'] }) },
+    login: (t) => {
+      setTokens({ accessToken: t.accessToken, refreshToken: t.refreshToken })
+      // Inside the phone app: hand the session to the native shell, which owns reminders and the fingerprint lock.
+      nativeNotify({ type: 'session.login', accessToken: t.accessToken, refreshToken: t.refreshToken, user: { id: t.user.id, name: t.user.name, email: t.user.email, role: t.user.role } })
+      qc.setQueryData(['me'], { user: t.user, circle: [] }); setHasToken(true); qc.invalidateQueries({ queryKey: ['me'] }) },
     logout,
     prefs,
     setPrefs: (p) => setPrefsState((old) => {

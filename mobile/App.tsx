@@ -1,23 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, AppState, Pressable, View } from 'react-native'
+import { ActivityIndicator, AppState, Modal, Pressable, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Notifications from 'expo-notifications'
 import { useFonts, AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold } from '@expo-google-fonts/atkinson-hyperlegible'
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { api, loadTokens, saveTokens, setOnLoggedOut, getTokens } from './src/api'
-import { kvSet, wipeAll, kvGet } from './src/db'
-import { registerDevice } from './src/lock'
+import { kvSet, wipeAll } from './src/db'
 import { flushOutbox, getPushToken, handleResponse, say, setupNotifications, syncReminders } from './src/reminders'
 import { PrefsProvider, T, Btn, usePrefs } from './src/ui'
-import { LoginScreen } from './src/screens/LoginScreen'
 import { TodayScreen } from './src/screens/TodayScreen'
 import { CareScreen, type CareHandle } from './src/screens/CareScreen'
 import { ProfileScreen } from './src/screens/ProfileScreen'
 import { QrScanner } from './src/screens/QrScanner'
-import { unlockApp } from './src/lock'
-
-type Tab = 'today' | 'care' | 'profile'
+import { registerDevice, unlockApp } from './src/lock'
 
 export default function App() {
   const [fonts] = useFonts({ AtkinsonHyperlegible_400Regular, AtkinsonHyperlegible_700Bold })
@@ -33,47 +29,21 @@ export default function App() {
 
 function Root() {
   const { p, mode, prefs } = usePrefs()
-  const [state, setState] = useState<'boot' | 'login' | 'locked' | 'ready'>('boot')
-
-  const logout = useCallback(async () => {
-    const t = getTokens()
-    if (t) api('/auth/logout', { body: { refreshToken: t.refreshToken } }).catch(() => {})
-    await Notifications.cancelAllScheduledNotificationsAsync()
-    await saveTokens(null)
-    wipeAll()
-    setState('login')
-  }, [])
+  const [state, setState] = useState<'boot' | 'locked' | 'ready'>('boot')
 
   useEffect(() => {
-    setOnLoggedOut(() => setState('login'))
     ;(async () => {
       const t = await loadTokens()
-      if (!t) return setState('login')
-      setState(prefs.unlockOnOpen ? 'locked' : 'ready')
+      setState(t && prefs.unlockOnOpen ? 'locked' : 'ready')
     })()
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-
-  // After login: refresh profile, register this phone for push, set up reminders.
-  const afterLogin = useCallback(async () => {
-    try {
-      await setupNotifications()
-      const me = await api<{ user: { id: string; name: string; email: string; role: string } }>('/me')
-      kvSet('user', me.user)
-      const pushToken = await getPushToken()
-      await registerDevice({ pushToken })
-    } catch { /* offline is fine */ }
-    syncReminders()
-  }, [])
-
-  useEffect(() => { if (state === 'ready') afterLogin() }, [state, afterLogin])
 
   if (state === 'boot') return <View style={{ flex: 1, backgroundColor: p.paper }} />
   return (
     <>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
-      {state === 'login' && <LoginScreen onDone={() => setState('ready')} />}
       {state === 'locked' && <Locked onUnlock={() => setState('ready')} />}
-      {state === 'ready' && <Main onLogout={logout} />}
+      {state === 'ready' && <Main />}
     </>
   )
 }
@@ -91,22 +61,53 @@ function Locked({ onUnlock }: { onUnlock: () => void }) {
   )
 }
 
-function Main({ onLogout }: { onLogout: () => void }) {
+// After sign-in: refresh the profile, register this phone for push, set up reminders.
+async function afterLogin() {
+  try {
+    await setupNotifications()
+    const me = await api<{ user: { id: string; name: string; email: string; role: string } }>('/me')
+    kvSet('user', me.user)
+    const pushToken = await getPushToken()
+    await registerDevice({ pushToken })
+  } catch { /* offline is fine */ }
+  syncReminders()
+}
+
+function Main() {
   const { p } = usePrefs()
   const insets = useSafeAreaInsets()
-  const [tab, setTab] = useState<Tab>('today')
-  const [carePath, setCarePath] = useState('/medicines')
   const care = useRef<CareHandle>(null)
+  const [signedIn, setSignedIn] = useState(Boolean(getTokens()))
+  const [webKey, setWebKey] = useState(0) // a new key reloads the web app from scratch
+  const [settings, setSettings] = useState(false)
   const [scanning, setScanning] = useState(false)
   const scanResolver = useRef<{ resolve: (s: string) => void; reject: (e: Error) => void } | null>(null)
 
-  const openCare = (path: string) => { setCarePath(path); setTab('care'); care.current?.open(path) }
+  const logout = useCallback(async () => {
+    const t = getTokens()
+    if (t) api('/auth/logout', { body: { refreshToken: t.refreshToken } }).catch(() => {})
+    await Notifications.cancelAllScheduledNotificationsAsync()
+    await saveTokens(null)
+    wipeAll()
+    setSettings(false)
+    setSignedIn(false)
+    setWebKey((k) => k + 1) // the web app restarts on its own login page
+  }, [])
+
+  useEffect(() => { setOnLoggedOut(() => { logout() }) }, [logout])
+  useEffect(() => { if (signedIn) afterLogin() }, [signedIn])
+
+  const onLogin = useCallback(async (t: { accessToken: string; refreshToken: string }, user: { id: string; name: string; email: string; role: string }) => {
+    await saveTokens(t)
+    kvSet('user', user)
+    setSignedIn(true)
+  }, [])
 
   // Notification taps and the Taken / Snooze buttons
   useEffect(() => {
     const r = Notifications.addNotificationResponseReceivedListener((resp) => {
       handleResponse(resp)
-      if (resp.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) setTab('today')
+      if (resp.actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) care.current?.open('/')
     })
     // Read the reminder aloud when it arrives while the app is open
     const rc = Notifications.addNotificationReceivedListener((n) => {
@@ -116,7 +117,7 @@ function Main({ onLogout }: { onLogout: () => void }) {
     const last = Notifications.getLastNotificationResponse()
     if (last) handleResponse(last)
     // When the app comes back to the front, send offline taps and refresh reminders
-    const s = AppState.addEventListener('change', (st) => { if (st === 'active') { flushOutbox().catch(() => {}); syncReminders() } })
+    const s = AppState.addEventListener('change', (st) => { if (st === 'active' && getTokens()) { flushOutbox().catch(() => {}); syncReminders() } })
     return () => { r.remove(); rc.remove(); s.remove() }
   }, [])
 
@@ -128,29 +129,35 @@ function Main({ onLogout }: { onLogout: () => void }) {
       if (parsed.t !== 'carecadence-link') throw new Error('This is not a CareCadence code')
       const r = await api<{ elderName: string }>('/care/link', { body: { code: parsed.code } })
       say(`You now care for ${r.elderName}.`)
-      openCare('/')
+      setSettings(false)
+      care.current?.open('/')
     } catch (e) { if ((e as Error).message !== 'Cancelled') say((e as Error).message) }
   }
 
-  const user = kvGet<{ role: string } | null>('user', null)
-  const tabs: [Tab, string, keyof typeof Ionicons.glyphMap][] = [['today', 'Today', 'sunny'], ['care', user?.role === 'doctor' ? 'Patients' : user?.role === 'caregiver' ? 'Family' : 'Care', 'grid'], ['profile', 'Profile', 'person-circle']]
+  // No internet: the saved Today screen still works (reminders and "Taken" taps sync later).
+  const offline = (retry: () => void) => (
+    <View style={{ flex: 1, backgroundColor: p.paper }}>
+      <View style={{ paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: p.lateSoft, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <Ionicons name="cloud-offline" size={22} color={p.late} />
+        <T bold color={p.late} style={{ flex: 1 }}>{signedIn ? 'No internet. Showing your saved plan.' : 'Connect to the internet to sign in.'}</T>
+        <Btn title="Retry" kind="quiet" onPress={retry} style={{ minHeight: 40 }} />
+      </View>
+      {signedIn ? <TodayScreen onOpenHelper={() => retry()} /> : <View style={{ flex: 1 }} />}
+    </View>
+  )
 
   return (
     <View style={{ flex: 1, backgroundColor: p.paper }}>
-      <View style={{ flex: 1 }}>
-        <View style={{ flex: 1, display: tab === 'today' ? 'flex' : 'none' }}><TodayScreen onOpenHelper={(id) => openCare(id ? `/assistant?run=${id}` : '/assistant')} /></View>
-        {/* Keep the WebView mounted so it stays fast and keeps its state */}
-        <View style={{ flex: 1, display: tab === 'care' ? 'flex' : 'none' }}><CareScreen ref={care} path={carePath} onLogout={onLogout} scanQr={scanQr} /></View>
-        {tab === 'profile' && <ProfileScreen onLogout={onLogout} onScan={scanAndLink} />}
-      </View>
-      <View style={{ flexDirection: 'row', borderTopWidth: 2, borderColor: p.line, backgroundColor: p.surface, paddingBottom: Math.max(insets.bottom, 8), paddingTop: 6 }} accessibilityRole="tablist">
-        {tabs.map(([key, label, icon]) => (
-          <Pressable key={key} onPress={() => setTab(key)} accessibilityRole="tab" accessibilityState={{ selected: tab === key }} style={{ flex: 1, alignItems: 'center', paddingVertical: 6 }}>
-            <Ionicons name={icon} size={28} color={tab === key ? p.indigo : p.inkSoft} />
-            <T bold size={14} color={tab === key ? p.indigo : p.inkSoft}>{label}</T>
+      <CareScreen key={webKey} ref={care} path="/" onLogout={logout} onLogin={onLogin} onSettings={() => setSettings(true)} scanQr={scanQr} offline={offline} />
+      <Modal visible={settings} animationType="slide" onRequestClose={() => setSettings(false)}>
+        <View style={{ flex: 1, backgroundColor: p.paper, paddingTop: insets.top }}>
+          <Pressable onPress={() => setSettings(false)} accessibilityRole="button" accessibilityLabel="Close phone settings"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16 }}>
+            <Ionicons name="chevron-back" size={26} color={p.ink} /><T bold size={18}>Back to CareCadence</T>
           </Pressable>
-        ))}
-      </View>
+          <ProfileScreen onLogout={logout} onScan={scanAndLink} />
+        </View>
+      </Modal>
       <QrScanner visible={scanning}
         onResult={(d) => { setScanning(false); scanResolver.current?.resolve(d); scanResolver.current = null }}
         onCancel={() => { setScanning(false); scanResolver.current?.reject(new Error('Cancelled')); scanResolver.current = null }} />
