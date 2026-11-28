@@ -128,7 +128,7 @@ gcloud run deploy carecadence --source . --region asia-south1 --allow-unauthenti
 ```
 `--min-instances=1` keeps the missed-dose alert job running.
 
-Keep `ENCRYPTION_KEY` safe and never change it: saved health notes and documents are encrypted with it. Load demo data once with `npm run seed` and `MONGODB_URI` pointing at Atlas (this wipes that database).
+Keep `ENCRYPTION_KEY` safe and never change it: saved health notes and documents are encrypted with it. Demo accounts: with `SEED_DEMO=1` (set in `render.yaml`) the server adds them by itself the first time it starts on an empty database, and never touches a database that already has users. `npm run seed` instead wipes and refills the database named in `MONGODB_URI`.
 
 ---
 

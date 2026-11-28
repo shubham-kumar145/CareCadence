@@ -12,7 +12,7 @@
       "bundleIdentifier": "in.carecadence.app",
       "infoPlist": {
         "NSFaceIDUsageDescription": "CareCadence uses Face ID for the caregiver lock, so medicines are not changed by mistake.",
-        "NSMicrophoneUsageDescription": "CareCadence listens when you tap the mic, so you can say \"I took my morning tablets\".",
+        "NSMicrophoneUsageDescription": "CareCadence listens when you tap the mic.",
         "NSSpeechRecognitionUsageDescription": "CareCadence turns your voice into text for the medicine helper.",
         "NSCameraUsageDescription": "CareCadence scans a QR code to link a caregiver."
       }
@@ -84,7 +84,10 @@
       ]
     ],
     "extra": {
-      "apiUrl": "https://carecadence-r0qw.onrender.com"
+      "apiUrl": "https://carecadence-r0qw.onrender.com",
+      "eas": {
+        "projectId": "4bd948a2-c383-4685-9b9a-2adb9ab595fd"
+      }
     }
   }
 }
