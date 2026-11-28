@@ -1,0 +1,98 @@
+@import "tailwindcss";
+
+/* CareCadence tokens: soft sage paper, deep green for actions, moments tinted by time of day.
+   ("indigo" is the name of the primary-action colour token; it is green now.) */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  --font-sans: "Atkinson Hyperlegible", ui-sans-serif, system-ui, sans-serif;
+
+  --color-paper: #F3F7F1;
+  --color-surface: #FFFFFF;
+  --color-ink: #1C2B23;
+  --color-ink-soft: #4A5B51;
+  --color-line: #D9E4D6;
+  --color-indigo: #1E6B4E;
+  --color-indigo-hover: #175A40;
+  --color-taken: #2F855A;
+  --color-taken-soft: #DDF2E3;
+  --color-missed: #B3261E;
+  --color-missed-soft: #FBE5E1;
+  --color-late: #8A5A00;
+  --color-late-soft: #FFF0CF;
+
+  --color-dawn: #FFE6CF;
+  --color-dawn-ink: #8C3D0F;
+  --color-day: #FFF2B3;
+  --color-day-ink: #6B5200;
+  --color-dusk: #E6E1F7;
+  --color-dusk-ink: #4A3B8F;
+  --color-night: #1F4D3F;
+  --color-night-ink: #FFFFFF;
+}
+
+:root {
+  color-scheme: light;
+  --app-scale: 1;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #0D1813;
+  --color-surface: #15241C;
+  --color-ink: #EAF4EE;
+  --color-ink-soft: #B0C7BA;
+  --color-line: #29402F;
+  --color-indigo: #7FD4A8;
+  --color-indigo-hover: #9BE0BC;
+  --color-taken: #6BD69E;
+  --color-taken-soft: #123A26;
+  --color-missed: #FF9C8F;
+  --color-missed-soft: #45201D;
+  --color-late: #FFCC66;
+  --color-late-soft: #3D2F0E;
+  --color-dawn: #4A2D1C;
+  --color-dawn-ink: #FFD2AE;
+  --color-day: #3F3814;
+  --color-day-ink: #FFE98A;
+  --color-dusk: #2D2758;
+  --color-dusk-ink: #D8D0FF;
+  --color-night: #0A1410;
+  --color-night-ink: #E3F2EA;
+}
+/* High contrast: stronger ink and borders for low vision */
+[data-contrast="high"] {
+  --color-ink-soft: var(--color-ink);
+  --color-line: var(--color-ink);
+}
+
+html { font-size: calc(17px * var(--app-scale)); }
+body {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.5;
+}
+:focus-visible { outline: 3px solid #F2A541; outline-offset: 2px; border-radius: 6px; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* The one orchestrated moment: the "now" marker settles on the day ribbon */
+@keyframes settle { from { transform: translateX(-50%) scaleY(0); } to { transform: translateX(-50%) scaleY(1); } }
+.now-marker { animation: settle .7s cubic-bezier(.2,.8,.2,1) both; transform-origin: bottom; }
+
+/* Taken confirmation answers the tap */
+@keyframes pop { 0% { transform: scale(.8); opacity: 0 } 60% { transform: scale(1.08) } 100% { transform: scale(1); opacity: 1 } }
+.pop { animation: pop .35s ease-out both; }
+
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgba(169,50,38,.45) } 100% { box-shadow: 0 0 0 18px rgba(169,50,38,0) } }
+.listening { animation: pulse-ring 1.2s ease-out infinite; }
+
+/* Helper cards ease in */
+@keyframes rise { from { transform: translateY(6px); opacity: 0 } to { transform: none; opacity: 1 } }
+.rise { animation: rise .25s ease-out both; }
