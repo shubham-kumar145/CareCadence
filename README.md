@@ -114,13 +114,21 @@ eas build -p android --profile preview
 - For **push notifications to the caregiver's phone**, `eas build:configure` adds `extra.eas.projectId` – the app then registers its Expo push token automatically.
 - Start the build by **hour 18**; a cloud build takes 15–30 minutes.
 
-### 4. Deploy (Google Cloud Run)
-From the `carecadence` folder (after `cd web && npm run build`):
+### 4. Deploy online
+The Dockerfile builds the web app and the API into one container, so the phone and browsers need only one address.
+
+**Database:** create a free MongoDB Atlas cluster, add a database user, and allow network access from `0.0.0.0/0`. Copy its connection string.
+
+**Option A: Render (no command line).** Push to GitHub, then on render.com: New → Blueprint → pick this repo. `render.yaml` sets everything up; paste `MONGODB_URI` (and the optional AI keys) when asked. The free plan sleeps after 15 idle minutes, and caregiver alerts do not run while it sleeps: use the Starter plan for real users.
+
+**Option B: Google Cloud Run.** From the `carecadence` folder:
 ```cmd
-gcloud run deploy carecadence --source . --region asia-south1 --allow-unauthenticated ^
-  --set-env-vars MONGODB_URI=...,JWT_SECRET=...,ENCRYPTION_KEY=...,DEMO_FAST=1,GEMINI_API_KEY=...
+gcloud run deploy carecadence --source . --region asia-south1 --allow-unauthenticated --min-instances=1 ^
+  --set-env-vars MONGODB_URI=...,JWT_SECRET=...,ENCRYPTION_KEY=...,DEMO_FAST=0,GEMINI_MODEL=gemini-3.5-flash-lite,GEMINI_API_KEY=...,GROQ_API_KEY=...
 ```
-The Dockerfile serves API and web from one URL, so the phone only needs that one address. Render.com works the same way (root Dockerfile).
+`--min-instances=1` keeps the missed-dose alert job running.
+
+Keep `ENCRYPTION_KEY` safe and never change it: saved health notes and documents are encrypted with it. Load demo data once with `npm run seed` and `MONGODB_URI` pointing at Atlas (this wipes that database).
 
 ---
 

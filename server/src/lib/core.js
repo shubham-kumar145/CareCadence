@@ -21,6 +21,9 @@ export const config = {
 if (process.env.NODE_ENV === 'production' && config.jwtSecret === 'dev-only-change-me') {
   throw new Error('Set JWT_SECRET in production');
 }
+if (process.env.NODE_ENV === 'production' && !process.env.ENCRYPTION_KEY) {
+  throw new Error('Set ENCRYPTION_KEY in production (and never change it later, or saved health data cannot be read)');
+}
 
 // ---------- errors ----------
 export class HttpError extends Error {

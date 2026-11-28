@@ -1,3 +1,8 @@
 **/node_modules
-server/.env
+**/.env
+web/dist
 mobile
+docs
+.git
+.vscode
+**/*.log
