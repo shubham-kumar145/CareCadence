@@ -1,0 +1,90 @@
+{
+  "expo": {
+    "name": "CareCadence",
+    "slug": "carecadence",
+    "scheme": "carecadence",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "in.carecadence.app",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "CareCadence uses Face ID for the caregiver lock, so medicines are not changed by mistake.",
+        "NSMicrophoneUsageDescription": "CareCadence listens when you tap the mic, so you can say \"I took my morning tablets\".",
+        "NSSpeechRecognitionUsageDescription": "CareCadence turns your voice into text for the medicine helper.",
+        "NSCameraUsageDescription": "CareCadence scans a QR code to link a caregiver."
+      }
+    },
+    "android": {
+      "package": "in.carecadence.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#1E6B4E",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": [
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.RECEIVE_BOOT_COMPLETED"
+      ],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "CareCadence uses Face ID for the caregiver lock."
+        }
+      ],
+      "expo-sqlite",
+      "expo-font",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "CareCadence uses Face ID for the caregiver lock."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#1E6B4E"
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "CareCadence scans a QR code to link a caregiver.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "CareCadence listens when you tap the mic.",
+          "speechRecognitionPermission": "CareCadence turns your voice into text for the medicine helper."
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "usesCleartextTraffic": true
+          }
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": "http://192.168.1.10:4000"
+    }
+  }
+}
